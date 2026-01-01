@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Async Data Experience Layer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ========================================
+       CSS CUSTOM PROPERTIES / DESIGN TOKENS
+       ======================================== */
+    :root {
+      /* Light Theme */
+      --background: 60 9% 98%;
+      --foreground: 24 10% 10%;
+      --card: 60 9% 96%;
+      --card-foreground: 24 10% 10%;
+      --popover: 0 0% 100%;
+      --popover-foreground: 24 10% 10%;
+      --primary: 142 71% 35%;
+      --primary-foreground: 0 0% 100%;
+      --secondary: 60 5% 90%;
+      --secondary-foreground: 24 10% 20%;
+      --muted: 60 5% 92%;
+      --muted-foreground: 24 5% 45%;
+      --accent: 60 5% 88%;
+      --accent-foreground: 24 10% 15%;
+      --destructive: 0 84% 60%;
+      --destructive-foreground: 0 0% 100%;
+      --border: 24 6% 83%;
+      --input: 24 6% 83%;
+      --ring: 142 71% 35%;
+      --radius: 0.5rem;
+
+      /* Status Colors */
+      --success: 142 71% 35%;
+      --success-foreground: 0 0% 100%;
+      --loading: 45 93% 47%;
+      --loading-foreground: 24 10% 10%;
+      --error: 0 84% 60%;
+      --error-foreground: 0 0% 100%;
+
+      /* Glow Effects */
+      --glow-primary: 142 71% 35%;
+      --glow-accent: 45 93% 47%;
+      --glow-error: 0 84% 60%;
+
+      /* Fonts */
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-sans: 'Poppins', system-ui, sans-serif;
+    }
+
+    .dark {
+      --background: 0 0% 5%;
+      --foreground: 60 9% 98%;
+      --card: 0 0% 8%;
+      --card-foreground: 60 9% 98%;
+      --popover: 0 0% 8%;
+      --popover-foreground: 60 9% 98%;
+      --primary: 142 71% 45%;
+      --primary-foreground: 0 0% 5%;
+      --secondary: 0 0% 12%;
+      --secondary-foreground: 60 9% 90%;
+      --muted: 0 0% 15%;
+      --muted-foreground: 60 5% 60%;
+      --accent: 0 0% 18%;
+      --accent-foreground: 60 9% 98%;
+      --destructive: 0 62% 50%;
+      --destructive-foreground: 0 0% 100%;
+      --border: 0 0% 20%;
+      --input: 0 0% 20%;
+      --ring: 142 71% 45%;
+
+      --glow-primary: 142 71% 45%;
+      --glow-accent: 45 93% 50%;
+      --glow-error: 0 62% 50%;
+    }
+
+    /* ========================================
+       BASE STYLES
+       ======================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: hsl(var(--background));
+      color: hsl(var(--foreground));
+      line-height: 1.6;
+      min-height: 100vh;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* ========================================
+       UTILITY CLASSES
+       ======================================== */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    .font-mono {
+      font-family: var(--font-mono);
+    }
+
+    .text-muted {
+      color: hsl(var(--muted-foreground));
+    }
+
+    .text-primary {
+      color: hsl(var(--primary));
+    }
+
+    .text-success {
+      color: hsl(var(--success));
+    }
+
+    .text-loading {
+      color: hsl(var(--loading));
+    }
+
+    .text-error {
+      color: hsl(var(--error));
+    }
+
+    .bg-card {
+      background-color: hsl(var(--card));
+    }
+
+    .border {
+      border: 1px solid hsl(var(--border));
+    }
+
+    /* ========================================
+       ANIMATIONS
+       ======================================== */
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    @keyframes skeletonPulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.7; }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.5s ease-out forwards;
+    }
+
+    .slide-up {
+      animation: slideUp 0.5s ease-out forwards;
+    }
+
+    /* ========================================
+       THEME TOGGLE
+       ======================================== */
+    .theme-toggle {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: var(--radius);
+      background-color: hsl(var(--secondary));
+      border: 1px solid hsl(var(--border));
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .theme-toggle:hover {
+      background-color: hsl(var(--accent));
+    }
+
+    .theme-toggle svg {
+      width: 1.25rem;
+      height: 1.25rem;
+      color: hsl(var(--foreground));
+    }
+
+    .theme-toggle .sun-icon { display: none; }
+    .theme-toggle .moon-icon { display: block; }
+    .dark .theme-toggle .sun-icon { display: block; }
+    .dark .theme-toggle .moon-icon { display: none; }
+
+    /* ========================================
+       HERO SECTION
+       ======================================== */
+    .hero {
+      padding: 4rem 0 3rem;
+      text-align: center;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.375rem 0.75rem;
+      background-color: hsl(var(--secondary));
+      border: 1px solid hsl(var(--border));
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      color: hsl(var(--muted-foreground));
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-badge .dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      background-color: hsl(var(--success));
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 700;
+      line-height: 1.1;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, hsl(var(--foreground)), hsl(var(--muted-foreground)));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero h1 span {
+      background: linear-gradient(135deg, hsl(var(--primary)), hsl(142 71% 55%));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-subtitle {
+      font-size: 1.125rem;
+      color: hsl(var(--muted-foreground));
+      max-width: 600px;
+      margin: 0 auto 2rem;
+    }
+
+    /* Code Preview */
+    .code-preview {
+      max-width: 500px;
+      margin: 0 auto;
+      background-color: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      overflow: hidden;
+      text-align: left;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      background-color: hsl(var(--secondary));
+      border-bottom: 1px solid hsl(var(--border));
+    }
+
+    .code-dot {
+      width: 0.75rem;
+      height: 0.75rem;
+      border-radius: 50%;
+    }
+
+    .code-dot.red { background-color: hsl(0 84% 60%); }
+    .code-dot.yellow { background-color: hsl(45 93% 47%); }
+    .code-dot.green { background-color: hsl(142 71% 45%); }
+
+    .code-content {
+      padding: 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.8;
+    }
+
+    .code-content .keyword { color: hsl(280 80% 60%); }
+    .code-content .function { color: hsl(200 80% 60%); }
+    .code-content .string { color: hsl(var(--success)); }
+    .code-content .comment { color: hsl(var(--muted-foreground)); }
+    .code-content .variable { color: hsl(var(--loading)); }
+
+    .terminal-cursor {
+      display: inline-block;
+      width: 0.5rem;
+      height: 1rem;
+      background-color: hsl(var(--primary));
+      animation: blink 1s step-end infinite;
+      vertical-align: middle;
+      margin-left: 2px;
+    }
+
+    /* Feature Pills */
+    .feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-top: 2rem;
+    }
+
+    .feature-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.5rem 0.875rem;
+      background-color: hsl(var(--secondary));
+      border: 1px solid hsl(var(--border));
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      color: hsl(var(--foreground));
+    }
+
+    /* ========================================
+       FEATURES SECTION
+       ======================================== */
+    .features {
+      padding: 3rem 0;
+    }
+
+    .features-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .features-header h2 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+
+    .feature-card {
+      padding: 1.5rem;
+      background-color: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      transition: all 0.2s ease;
+    }
+
+    .feature-card:hover {
+      border-color: hsl(var(--primary) / 0.5);
+      box-shadow: 0 0 20px hsl(var(--glow-primary) / 0.1);
+    }
+
+    .feature-icon {
+      width: 2.5rem;
+      height: 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: hsl(var(--secondary));
+      border-radius: var(--radius);
+      margin-bottom: 1rem;
+      font-size: 1.25rem;
+    }
+
+    .feature-card h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      font-family: var(--font-mono);
+    }
+
+    .feature-card p {
+      font-size: 0.875rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    /* ========================================
+       ASYNC DEMO SECTION
+       ======================================== */
+    .async-demo {
+      padding: 3rem 0;
+    }
+
+    .section-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .section-header h2 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 1.5rem;
+    }
+
+    /* Demo Card */
+    .demo-card {
+      background-color: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .demo-card-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid hsl(var(--border));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .demo-card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      margin-bottom: 0.25rem;
+    }
+
+    .demo-card-desc {
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .demo-card-content {
+      padding: 1.25rem;
+      min-height: 150px;
+    }
+
+    .demo-card-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid hsl(var(--border));
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    /* Status Indicator */
+    .status-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.25rem 0.625rem;
+      background-color: hsl(var(--secondary));
+      border-radius: 9999px;
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+    }
+
+    .status-idle .status-dot { background-color: hsl(var(--muted-foreground)); }
+    .status-loading .status-dot { 
+      background-color: hsl(var(--loading)); 
+      animation: pulse 1s ease-in-out infinite;
+    }
+    .status-success .status-dot { 
+      background-color: hsl(var(--success)); 
+      box-shadow: 0 0 8px hsl(var(--success) / 0.5);
+    }
+    .status-error .status-dot { 
+      background-color: hsl(var(--error)); 
+      box-shadow: 0 0 8px hsl(var(--error) / 0.5);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
+      padding: 0.5rem 1rem;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      font-weight: 500;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      border-color: hsl(var(--primary));
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: hsl(142 71% 40%);
+      box-shadow: 0 0 15px hsl(var(--glow-primary) / 0.3);
+    }
+
+    .btn-outline {
+      background-color: transparent;
+      color: hsl(var(--foreground));
+      border-color: hsl(var(--border));
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background-color: hsl(var(--secondary));
+    }
+
+    .btn-destructive {
+      background-color: hsl(var(--error));
+      color: hsl(var(--error-foreground));
+      border-color: hsl(var(--error));
+    }
+
+    .btn-destructive:hover:not(:disabled) {
+      background-color: hsl(0 84% 55%);
+      box-shadow: 0 0 15px hsl(var(--glow-error) / 0.3);
+    }
+
+    /* Skeletons */
+    .skeleton {
+      background: linear-gradient(
+        90deg,
+        hsl(var(--muted)) 0%,
+        hsl(var(--secondary)) 50%,
+        hsl(var(--muted)) 100%
+      );
+      background-size: 200% 100%;
+      animation: skeletonPulse 1.5s ease-in-out infinite;
+      border-radius: var(--radius);
+    }
+
+    .skeleton-text {
+      height: 0.875rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .skeleton-text:last-child {
+      margin-bottom: 0;
+    }
+
+    .skeleton-avatar {
+      width: 3rem;
+      height: 3rem;
+      border-radius: 50%;
+    }
+
+    .skeleton-card {
+      padding: 1rem;
+      background-color: hsl(var(--secondary));
+      border-radius: var(--radius);
+    }
+
+    /* User Card */
+    .user-card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      background-color: hsl(var(--secondary));
+      border-radius: var(--radius);
+    }
+
+    .user-avatar {
+      width: 3rem;
+      height: 3rem;
+      background: linear-gradient(135deg, hsl(var(--primary)), hsl(142 71% 55%));
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: hsl(var(--primary-foreground));
+      font-weight: 600;
+      font-size: 1.25rem;
+    }
+
+    .user-info h4 {
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin-bottom: 0.125rem;
+    }
+
+    .user-info p {
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .user-info .company {
+      font-size: 0.75rem;
+      color: hsl(var(--primary));
+      font-family: var(--font-mono);
+    }
+
+    /* Post Card */
+    .post-card {
+      padding: 0.875rem;
+      background-color: hsl(var(--secondary));
+      border-radius: var(--radius);
+      margin-bottom: 0.75rem;
+    }
+
+    .post-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .post-card h4 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.375rem;
+      line-height: 1.4;
+    }
+
+    .post-card p {
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Error State */
+    .error-state {
+      text-align: center;
+      padding: 1.5rem;
+    }
+
+    .error-icon {
+      width: 3rem;
+      height: 3rem;
+      margin: 0 auto 1rem;
+      background-color: hsl(var(--error) / 0.1);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: hsl(var(--error));
+      font-size: 1.5rem;
+    }
+
+    .error-state h4 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 0.375rem;
+      color: hsl(var(--error));
+    }
+
+    .error-state p {
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+      margin-bottom: 1rem;
+    }
+
+    /* Loading Spinner */
+    .loading-spinner {
+      width: 2rem;
+      height: 2rem;
+      border: 2px solid hsl(var(--border));
+      border-top-color: hsl(var(--primary));
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 2rem auto;
+    }
+
+    /* Idle State */
+    .idle-state {
+      text-align: center;
+      padding: 2rem;
+      color: hsl(var(--muted-foreground));
+      font-size: 0.875rem;
+    }
+
+    .idle-state .icon {
+      font-size: 2rem;
+      margin-bottom: 0.75rem;
+      opacity: 0.5;
+    }
+
+    /* State Machine Visualization */
+    .state-machine {
+      margin-top: 2rem;
+    }
+
+    .state-machine h3 {
+      text-align: center;
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+    }
+
+    .state-flow {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .state-box {
+      padding: 0.75rem 1.25rem;
+      background-color: hsl(var(--card));
+      border: 2px solid hsl(var(--border));
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+
+    .state-box.idle { border-color: hsl(var(--muted-foreground)); }
+    .state-box.loading { border-color: hsl(var(--loading)); color: hsl(var(--loading)); }
+    .state-box.success { border-color: hsl(var(--success)); color: hsl(var(--success)); }
+    .state-box.error { border-color: hsl(var(--error)); color: hsl(var(--error)); }
+
+    .state-box.active {
+      transform: scale(1.1);
+      box-shadow: 0 0 20px currentColor;
+    }
+
+    .state-arrow {
+      color: hsl(var(--muted-foreground));
+      font-size: 1.25rem;
+    }
+
+    /* ========================================
+       FOOTER
+       ======================================== */
+    .footer {
+      padding: 2rem 0;
+      border-top: 1px solid hsl(var(--border));
+      margin-top: 3rem;
+    }
+
+    .footer-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .footer-version {
+      padding: 0.25rem 0.5rem;
+      background-color: hsl(var(--secondary));
+      border-radius: var(--radius);
+    }
+
+    .footer-status {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .footer-status .dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      background-color: hsl(var(--success));
+      border-radius: 50%;
+      box-shadow: 0 0 8px hsl(var(--success) / 0.5);
+    }
+
+    /* ========================================
+       CODE BLOCK
+       ======================================== */
+    .code-block {
+      background-color: hsl(var(--secondary));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-top: 1rem;
+      overflow-x: auto;
+      display: none;
+    }
+
+    .code-block.visible {
+      display: block;
+    }
+
+    .code-block pre {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ========================================
+       RESPONSIVE
+       ======================================== */
+    @media (max-width: 768px) {
+      .hero { padding: 3rem 0 2rem; }
+      .demo-grid { grid-template-columns: 1fr; }
+      .features-grid { grid-template-columns: 1fr; }
+      .state-flow { gap: 0.25rem; }
+      .state-box { padding: 0.5rem 0.75rem; font-size: 0.7rem; }
+      .footer-content { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Theme Toggle -->
+  <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+    <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+    </svg>
+    <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+    </svg>
+  </button>
+
+  <div class="container">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-badge">
+        <span class="dot"></span>
+        <span>Async Data Layer</span>
+      </div>
+      
+      <h1>
+        Build <span>Resilient</span><br>
+        Data Experiences
+      </h1>
+      
+      <p class="hero-subtitle">
+        Elegant async patterns with loading states, graceful error handling, 
+        and conditional rendering for bulletproof UX.
+      </p>
+
+      <div class="code-preview">
+        <div class="code-header">
+          <span class="code-dot red"></span>
+          <span class="code-dot yellow"></span>
+          <span class="code-dot green"></span>
+        </div>
+        <div class="code-content">
+          <span class="keyword">const</span> { <span class="variable">data</span>, <span class="variable">loading</span>, <span class="variable">error</span> } = <span class="function">useAsyncData</span>(fetchUser);<br>
+          <br>
+          <span class="keyword">if</span> (<span class="variable">loading</span>) <span class="keyword">return</span> &lt;<span class="function">Skeleton</span> /&gt;;<br>
+          <span class="keyword">if</span> (<span class="variable">error</span>) <span class="keyword">return</span> &lt;<span class="function">ErrorState</span> <span class="variable">retry</span>={execute} /&gt;;<br>
+          <span class="keyword">return</span> &lt;<span class="function">UserCard</span> <span class="variable">user</span>={<span class="variable">data</span>} /&gt;;<span class="terminal-cursor"></span>
+        </div>
+      </div>
+
+      <div class="feature-pills">
+        <span class="feature-pill">⚡ Async/Await</span>
+        <span class="feature-pill">🎭 Loading States</span>
+        <span class="feature-pill">🛡️ Error Boundaries</span>
+        <span class="feature-pill">🔄 Auto Retry</span>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features">
+      <div class="features-header">
+        <h2>Core Principles</h2>
+        <p class="text-muted">Patterns that power resilient data experiences</p>
+      </div>
+      
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">⏳</div>
+          <h3>Loading Strategies</h3>
+          <p>Skeleton screens and spinners provide visual feedback during data fetching, keeping users informed.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🛡️</div>
+          <h3>Graceful Errors</h3>
+          <p>Catch and display errors elegantly with retry mechanisms, never leaving users stranded.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🎯</div>
+          <h3>Conditional Render</h3>
+          <p>Show the right component at the right time based on async state transitions.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔄</div>
+          <h3>Retry Logic</h3>
+          <p>Built-in retry functionality lets users recover from transient failures with a single click.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3>Status Visibility</h3>
+          <p>Clear status indicators show idle, loading, success, and error states at a glance.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🧩</div>
+          <h3>Simple Architecture</h3>
+          <p>Clean separation of concerns with reusable hooks and composable components.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Async Demo Section -->
+    <section class="async-demo">
+      <div class="section-header">
+        <h2>Live Demonstrations</h2>
+        <p class="text-muted">Interactive examples of async data patterns</p>
+      </div>
+
+      <div class="demo-grid">
+        <!-- User Data Demo -->
+        <div class="demo-card" id="userDemo">
+          <div class="demo-card-header">
+            <div>
+              <h3 class="demo-card-title">User Data Fetch</h3>
+              <p class="demo-card-desc">Single resource with skeleton loading</p>
+            </div>
+            <div class="status-indicator status-idle">
+              <span class="status-dot"></span>
+              <span class="status-text">idle</span>
+            </div>
+          </div>
+          <div class="demo-card-content">
+            <div class="idle-state">
+              <div class="icon">👤</div>
+              <p>Click Execute to fetch user data</p>
+            </div>
+          </div>
+          <div class="demo-card-footer">
+            <button class="btn btn-primary execute-btn">▶ Execute</button>
+            <button class="btn btn-outline reset-btn">↺ Reset</button>
+            <button class="btn btn-outline code-btn">{ } Code</button>
+          </div>
+          <div class="code-block">
+            <pre>const fetchUser = async () => {
+  await delay(1500);
+  const res = await fetch(
+    'https://jsonplaceholder.typicode.com/users/1'
+  );
+  return res.json();
+};
+
+const { data, loading, error, execute } = useAsyncData(fetchUser);
+
+if (loading) return &lt;UserCardSkeleton /&gt;;
+if (error) return &lt;ErrorState message={error} /&gt;;
+if (data) return &lt;UserCard user={data} /&gt;;</pre>
+          </div>
+        </div>
+
+        <!-- Posts Demo -->
+        <div class="demo-card" id="postsDemo">
+          <div class="demo-card-header">
+            <div>
+              <h3 class="demo-card-title">Posts Collection</h3>
+              <p class="demo-card-desc">Multiple items with staggered loading</p>
+            </div>
+            <div class="status-indicator status-idle">
+              <span class="status-dot"></span>
+              <span class="status-text">idle</span>
+            </div>
+          </div>
+          <div class="demo-card-content">
+            <div class="idle-state">
+              <div class="icon">📝</div>
+              <p>Click Execute to fetch posts</p>
+            </div>
+          </div>
+          <div class="demo-card-footer">
+            <button class="btn btn-primary execute-btn">▶ Execute</button>
+            <button class="btn btn-outline reset-btn">↺ Reset</button>
+            <button class="btn btn-outline code-btn">{ } Code</button>
+          </div>
+          <div class="code-block">
+            <pre>const fetchPosts = async () => {
+  await delay(2000);
+  const res = await fetch(
+    'https://jsonplaceholder.typicode.com/posts?_limit=3'
+  );
+  return res.json();
+};
+
+const { data, loading, execute } = useAsyncData(fetchPosts);
+
+if (loading) return &lt;PostCardSkeleton count={3} /&gt;;
+if (data) return data.map(post => &lt;PostCard post={post} /&gt;);</pre>
+          </div>
+        </div>
+
+        <!-- Error Demo -->
+        <div class="demo-card" id="errorDemo">
+          <div class="demo-card-header">
+            <div>
+              <h3 class="demo-card-title">Error Handling</h3>
+              <p class="demo-card-desc">Graceful failure with retry</p>
+            </div>
+            <div class="status-indicator status-idle">
+              <span class="status-dot"></span>
+              <span class="status-text">idle</span>
+            </div>
+          </div>
+          <div class="demo-card-content">
+            <div class="idle-state">
+              <div class="icon">⚠️</div>
+              <p>Click Execute to simulate error</p>
+            </div>
+          </div>
+          <div class="demo-card-footer">
+            <button class="btn btn-destructive execute-btn">▶ Execute</button>
+            <button class="btn btn-outline reset-btn">↺ Reset</button>
+            <button class="btn btn-outline code-btn">{ } Code</button>
+          </div>
+          <div class="code-block">
+            <pre>const fetchWithError = async () => {
+  await delay(1000);
+  throw new Error('Network request failed');
+};
+
+const { error, loading, execute, reset } = useAsyncData(fetchWithError);
+
+if (loading) return &lt;LoadingSpinner /&gt;;
+if (error) return (
+  &lt;ErrorState 
+    message={error} 
+    onRetry={execute}
+    onDismiss={reset}
+  /&gt;
+);</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- State Machine Visualization -->
+      <div class="state-machine">
+        <h3>State Machine</h3>
+        <div class="state-flow">
+          <div class="state-box idle active" data-state="idle">IDLE</div>
+          <span class="state-arrow">→</span>
+          <div class="state-box loading" data-state="loading">LOADING</div>
+          <span class="state-arrow">→</span>
+          <div class="state-box success" data-state="success">SUCCESS</div>
+          <span class="state-arrow" style="opacity: 0.3">|</span>
+          <div class="state-box error" data-state="error">ERROR</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-left">
+          <span class="footer-version">v1.0.0</span>
+          <span>Async Data Layer</span>
+        </div>
+        <div class="footer-status">
+          <span class="dot"></span>
+          <span>System Operational</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ========================================
+    // THEME TOGGLE
+    // ========================================
+    const themeToggle = document.getElementById('themeToggle');
+    const html = document.documentElement;
+    
+    // Check for saved theme or system preference
+    const savedTheme = localStorage.getItem('theme');
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    
+    if (savedTheme === 'dark' || (!savedTheme && systemDark)) {
+      html.classList.add('dark');
+    }
+    
+    themeToggle.addEventListener('click', () => {
+      html.classList.toggle('dark');
+      localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+    });
+
+    // ========================================
+    // ASYNC DATA HOOK (Vanilla JS Implementation)
+    // ========================================
+    function createAsyncState() {
+      return {
+        data: null,
+        loading: false,
+        error: null,
+        status: 'idle' // idle | loading | success | error
+      };
+    }
+
+    // ========================================
+    // UTILITY FUNCTIONS
+    // ========================================
+    const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // ========================================
+    // API FETCHERS
+    // ========================================
+    async function fetchUser() {
+      await delay(1500);
+      const res = await fetch('https://jsonplaceholder.typicode.com/users/1');
+      if (!res.ok) throw new Error('Failed to fetch user');
+      return res.json();
+    }
+
+    async function fetchPosts() {
+      await delay(2000);
+      const res = await fetch('https://jsonplaceholder.typicode.com/posts?_limit=3');
+      if (!res.ok) throw new Error('Failed to fetch posts');
+      return res.json();
+    }
+
+    async function fetchWithError() {
+      await delay(1000);
+      throw new Error('Network request failed - API unavailable');
+    }
+
+    // ========================================
+    // RENDER FUNCTIONS
+    // ========================================
+    function renderUserSkeleton() {
+      return `
+        <div class="skeleton-card">
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <div class="skeleton skeleton-avatar"></div>
+            <div style="flex: 1;">
+              <div class="skeleton skeleton-text" style="width: 60%;"></div>
+              <div class="skeleton skeleton-text" style="width: 80%;"></div>
+              <div class="skeleton skeleton-text" style="width: 40%;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUser(user) {
+      return `
+        <div class="user-card fade-in">
+          <div class="user-avatar">${user.name.charAt(0)}</div>
+          <div class="user-info">
+            <h4>${user.name}</h4>
+            <p>${user.email}</p>
+            <span class="company">${user.company.name}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPostsSkeleton() {
+      return Array(3).fill(0).map(() => `
+        <div class="skeleton-card" style="margin-bottom: 0.75rem;">
+          <div class="skeleton skeleton-text" style="width: 70%;"></div>
+          <div class="skeleton skeleton-text" style="width: 100%;"></div>
+          <div class="skeleton skeleton-text" style="width: 85%;"></div>
+        </div>
+      `).join('');
+    }
+
+    function renderPosts(posts) {
+      return posts.map((post, i) => `
+        <div class="post-card slide-up" style="animation-delay: ${i * 100}ms;">
+          <h4>${post.title}</h4>
+          <p>${post.body}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderError(message, showRetry = true) {
+      return `
+        <div class="error-state fade-in">
+          <div class="error-icon">✕</div>
+          <h4>Request Failed</h4>
+          <p>${message}</p>
+          ${showRetry ? '<button class="btn btn-destructive retry-btn">↻ Retry</button>' : ''}
+        </div>
+      `;
+    }
+
+    function renderIdle(icon, text) {
+      return `
+        <div class="idle-state">
+          <div class="icon">${icon}</div>
+          <p>${text}</p>
+        </div>
+      `;
+    }
+
+    function renderSpinner() {
+      return '<div class="loading-spinner"></div>';
+    }
+
+    // ========================================
+    // UPDATE STATUS INDICATOR
+    // ========================================
+    function updateStatus(card, status) {
+      const indicator = card.querySelector('.status-indicator');
+      indicator.className = `status-indicator status-${status}`;
+      indicator.querySelector('.status-text').textContent = status;
+      
+      // Update state machine visualization
+      document.querySelectorAll('.state-box').forEach(box => {
+        box.classList.remove('active');
+        if (box.dataset.state === status) {
+          box.classList.add('active');
+        }
+      });
+    }
+
+    // ========================================
+    // DEMO CONTROLLERS
+    // ========================================
+    const demos = {
+      userDemo: {
+        state: createAsyncState(),
+        fetcher: fetchUser,
+        renderLoading: renderUserSkeleton,
+        renderSuccess: renderUser,
+        idleIcon: '👤',
+        idleText: 'Click Execute to fetch user data'
+      },
+      postsDemo: {
+        state: createAsyncState(),
+        fetcher: fetchPosts,
+        renderLoading: renderPostsSkeleton,
+        renderSuccess: renderPosts,
+        idleIcon: '📝',
+        idleText: 'Click Execute to fetch posts'
+      },
+      errorDemo: {
+        state: createAsyncState(),
+        fetcher: fetchWithError,
+        renderLoading: renderSpinner,
+        renderSuccess: () => '',
+        idleIcon: '⚠️',
+        idleText: 'Click Execute to simulate error'
+      }
+    };
+
+    async function executeDemo(demoId) {
+      const demo = demos[demoId];
+      const card = document.getElementById(demoId);
+      const content = card.querySelector('.demo-card-content');
+      
+      // Set loading state
+      demo.state = { ...demo.state, loading: true, error: null, status: 'loading' };
+      updateStatus(card, 'loading');
+      content.innerHTML = demo.renderLoading();
+      
+      try {
+        const data = await demo.fetcher();
+        demo.state = { data, loading: false, error: null, status: 'success' };
+        updateStatus(card, 'success');
+        content.innerHTML = demo.renderSuccess(data);
+      } catch (err) {
+        demo.state = { data: null, loading: false, error: err.message, status: 'error' };
+        updateStatus(card, 'error');
+        content.innerHTML = renderError(err.message);
+        
+        // Add retry handler
+        const retryBtn = content.querySelector('.retry-btn');
+        if (retryBtn) {
+          retryBtn.addEventListener('click', () => executeDemo(demoId));
+        }
+      }
+    }
+
+    function resetDemo(demoId) {
+      const demo = demos[demoId];
+      const card = document.getElementById(demoId);
+      const content = card.querySelector('.demo-card-content');
+      
+      demo.state = createAsyncState();
+      updateStatus(card, 'idle');
+      content.innerHTML = renderIdle(demo.idleIcon, demo.idleText);
+    }
+
+    function toggleCode(demoId) {
+      const card = document.getElementById(demoId);
+      const codeBlock = card.querySelector('.code-block');
+      const codeBtn = card.querySelector('.code-btn');
+      
+      codeBlock.classList.toggle('visible');
+      codeBtn.textContent = codeBlock.classList.contains('visible') ? '✕ Hide' : '{ } Code';
+    }
+
+    // ========================================
+    // EVENT LISTENERS
+    // ========================================
+    document.querySelectorAll('.demo-card').forEach(card => {
+      const demoId = card.id;
+      
+      card.querySelector('.execute-btn').addEventListener('click', () => {
+        if (!demos[demoId].state.loading) {
+          executeDemo(demoId);
+        }
+      });
+      
+      card.querySelector('.reset-btn').addEventListener('click', () => {
+        resetDemo(demoId);
+      });
+      
+      card.querySelector('.code-btn').addEventListener('click', () => {
+        toggleCode(demoId);
+      });
+    });
+
+    // Initialize state machine with idle state
+    document.querySelector('.state-box[data-state="idle"]').classList.add('active');
+  </script>
+</body>
+</html>
